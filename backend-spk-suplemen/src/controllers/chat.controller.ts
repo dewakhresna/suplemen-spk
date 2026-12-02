@@ -1,17 +1,14 @@
 import { Request, Response } from "express";
-import { Groq } from "groq-sdk";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 import { hitungTopsis, Suplemen } from "../utils/topsis.js";
 import SupplementService from "../service/suplemen.service.js";
-import { GROQ_API_KEY } from "../utils/env.js"; 
+import { GEMINI_API_KEY } from "../utils/env.js";
 
-const groq = new Groq({
-  apiKey: GROQ_API_KEY,
-});
+const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
 export default {
   async chat(req: Request, res: Response) {
     try {
-      // 1. Ekstrak pesan dan Hard Filter dari body request
       const { 
         pesan, 
         hargaMin, hargaMax, 
@@ -78,48 +75,49 @@ export default {
         });
       }
 
-      // 3. Ekstraksi Bobot & Generate Balasan via AI Groq
+      // 3. Ekstraksi Bobot & Generate Balasan via AI Gemini
       console.log("\n🤖 MENGIRIM PESAN KE AI UNTUK EKSTRAKSI BOBOT...");
-      const completion = await groq.chat.completions.create({
-        messages: [
-          {
-            role: "system",
-            content: `Anda adalah asisten konsultan nutrisi cerdas. Tugas Anda ada 2:
-            1. Buat 1-2 kalimat balasan ramah untuk merespons chat pengguna, seolah Anda akan menyajikan rekomendasinya di bawah chat ini.
-            2. Ekstrak PREFERENSI pengguna dari chat menjadi bobot angka (skala 1-5).
-               1 = Tidak Penting, 3 = Cukup Penting, 5 = Sangat Penting.
+      
+      const systemPrompt = `Anda adalah asisten konsultan nutrisi cerdas. Tugas Anda ada 2:
+      1. Buat 1-2 kalimat balasan ramah untuk merespons chat pengguna, seolah Anda akan menyajikan rekomendasinya di bawah chat ini.
+      2. Ekstrak PREFERENSI pengguna dari chat menjadi bobot angka (skala 1-5).
+         1 = Tidak Penting, 3 = Cukup Penting, 5 = Sangat Penting.
 
-            Kriteria: C1_Harga, C2_Ulasan_Negatif, C3_Kandungan_Nutrisi, C4_Efektivitas_Manfaat.
-            
-            Output HARUS JSON murni tanpa markdown, dengan format persis seperti ini:
-            {
-              "balasan_chat": "Tentu, ini beberapa rekomendasi suplemen terbaik yang sesuai dengan kebutuhan Anda...",
-              "bobot": {
-                "C1_Harga": 3,
-                "C2_Ulasan_Negatif": 5,
-                "C3_Kandungan_Nutrisi": 4,
-                "C4_Efektivitas_Manfaat": 3
-              }
-            }`
-          },
-          {
-            role: "user",
-            content: pesan,
-          },
-        ],
-        model: "groq/compound",
-        response_format: { type: "json_object" }, 
-        temperature: 0.2, 
+      Kriteria: C1_Harga, C2_Ulasan_Negatif, C3_Kandungan_Nutrisi, C4_Efektivitas_Manfaat.
+      
+      Output HARUS JSON dengan format persis seperti ini:
+      {
+        "balasan_chat": "Tentu, ini beberapa rekomendasi suplemen terbaik yang sesuai dengan kebutuhan Anda...",
+        "bobot": {
+          "C1_Harga": 3,
+          "C2_Ulasan_Negatif": 5,
+          "C3_Kandungan_Nutrisi": 4,
+          "C4_Efektivitas_Manfaat": 3
+        }
+      }`;
+
+      // Konfigurasi Model Gemini
+      const model = genAI.getGenerativeModel({
+        model: "gemini-1.5-flash", // Menggunakan model flash untuk respons super cepat
+        systemInstruction: systemPrompt,
+        generationConfig: {
+            responseMimeType: "application/json", // Memaksa Gemini merespons dalam format JSON murni
+            temperature: 0.1, 
+        }
       });
 
       let aiResponse;
       try {
-        aiResponse = JSON.parse(completion.choices[0].message.content || "{}");
-        console.log("✅ Berhasil mengekstrak JSON dari respon AI.");
+        const result = await model.generateContent(pesan);
+        const aiResponseText = result.response.text();
+        
+        // Parsing JSON langsung tanpa perlu Regex karena sudah dijamin format application/json
+        aiResponse = JSON.parse(aiResponseText);
+        console.log("✅ Berhasil mengekstrak JSON dari respon AI:\n", aiResponse);
       } catch (e) {
-        console.error("❌ Gagal mem-parsing JSON dari Groq:", e);
+        console.error("❌ Gagal mem-parsing JSON dari Gemini. Menggunakan Fallback. Error:", e);
         aiResponse = {
-          balasan_chat: "Berikut adalah suplemen terbaik yang berhasil saya rangkum untuk Anda.",
+          balasan_chat: "Berikut adalah suplemen terbaik yang berhasil saya rangkum untuk Anda berdasarkan ketersediaan kami.",
           bobot: { C1_Harga: 3, C2_Ulasan_Negatif: 3, C3_Kandungan_Nutrisi: 3, C4_Efektivitas_Manfaat: 3 }
         };
       }
@@ -145,7 +143,7 @@ export default {
         data: {
           balasan_ai: pesanBalasan,
           bobot_ekstraksi: bobotUser,
-          rekomendasi: hasilRekomendasi.slice(0, 3), // Kirim Top 3 data
+          rekomendasi: hasilRekomendasi.slice(0, 3), 
         },
       });
     } catch (error: any) {
