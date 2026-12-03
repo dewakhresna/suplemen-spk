@@ -22,7 +22,7 @@ interface PropTypes {
 
 const SuplemenData = (props: PropTypes) => {
   const { dataSuplemen, onUpdate, isPendingUpdate, isSuccessUpdate } = props;
-  
+
   const {
     controlUpdateInfo,
     errorsUpdateInfo,
@@ -43,7 +43,7 @@ const SuplemenData = (props: PropTypes) => {
 
   useEffect(() => {
     if (isSuccessUpdate) {
-      resetUpdateInfo(); 
+      resetUpdateInfo();
     }
   }, [isSuccessUpdate, resetUpdateInfo]);
 
@@ -78,7 +78,6 @@ const SuplemenData = (props: PropTypes) => {
           className="flex flex-col gap-8"
           onSubmit={handleSubmitUpdateInfo(onUpdate)}
         >
-          
           {/* --- SECTION 1: SUPLEMEN DETAILS --- */}
           <div className="flex flex-col gap-5 bg-slate-50/50 border border-slate-100 rounded-2xl p-5 sm:p-6">
             <h3 className="text-sm font-bold text-red-600 uppercase tracking-wider mb-2">
@@ -110,7 +109,7 @@ const SuplemenData = (props: PropTypes) => {
             <h3 className="text-sm font-bold text-red-600 uppercase tracking-wider mb-1">
               Kriteria Evaluasi TOPSIS
             </h3>
-            
+
             <div className="flex flex-col sm:flex-row gap-6">
               <Skeleton isLoaded={dataSuplemen?.c1_harga !== undefined} className="w-full sm:w-1/2 rounded-xl">
                 <Controller
@@ -136,15 +135,45 @@ const SuplemenData = (props: PropTypes) => {
                 <Controller
                   name="c2_ulasan_negatif"
                   control={controlUpdateInfo}
-                  render={({ field: { value, ...fieldProps } }) => (
+                  render={({ field }) => (
                     <Input
-                      {...fieldProps}
-                      value={value !== undefined ? String(value) : ""}
-                      label="C2 - Ulasan Negatif [Cost]"
+                      name={field.name}
+                      ref={field.ref}
+                      value={
+                        field.value !== undefined && field.value !== null
+                          ? String(field.value)
+                          : ""
+                      }
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/[^0-9.,]/g, "");
+                        const normalized = raw.replace(",", ".");
+
+                        if (normalized === "" || normalized.endsWith(".")) {
+                          field.onChange(normalized as any);
+                          return;
+                        }
+
+                        const parsed = Number(normalized);
+                        field.onChange(Number.isNaN(parsed) ? (normalized as any) : parsed);
+                      }}
+                      onBlur={() => {
+                        field.onBlur();
+                        const current = String(field.value ?? "").replace(",", ".");
+                        if (current === "" || current === ".") {
+                          field.onChange(0);
+                          return;
+                        }
+                        const parsed = Number(current);
+                        if (!Number.isNaN(parsed)) {
+                          field.onChange(parsed);
+                        }
+                      }}
+                      label="C2 - Ulasan Negatif (%) [Cost]"
+                      placeholder="Contoh: 2.5 atau 2,5"
                       labelPlacement="outside"
                       variant="bordered"
-                      type="number"
-                      step="0.1"
+                      type="text"
+                      inputMode="decimal"
                       isInvalid={errorsUpdateInfo.c2_ulasan_negatif !== undefined}
                       errorMessage={errorsUpdateInfo.c2_ulasan_negatif?.message}
                       classNames={inputClassNames}
@@ -179,15 +208,45 @@ const SuplemenData = (props: PropTypes) => {
                 <Controller
                   name="c4_efektivitas_manfaat"
                   control={controlUpdateInfo}
-                  render={({ field: { value, ...fieldProps } }) => (
+                  render={({ field }) => (
                     <Input
-                      {...fieldProps}
-                      value={value !== undefined ? String(value) : ""}
+                      name={field.name}
+                      ref={field.ref}
+                      value={
+                        field.value !== undefined && field.value !== null
+                          ? String(field.value)
+                          : ""
+                      }
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/[^0-9.,]/g, "");
+                        const normalized = raw.replace(",", ".");
+
+                        if (normalized === "" || normalized.endsWith(".")) {
+                          field.onChange(normalized as any);
+                          return;
+                        }
+
+                        const parsed = Number(normalized);
+                        field.onChange(Number.isNaN(parsed) ? (normalized as any) : parsed);
+                      }}
+                      onBlur={() => {
+                        field.onBlur();
+                        const current = String(field.value ?? "").replace(",", ".");
+                        if (current === "" || current === ".") {
+                          field.onChange(0);
+                          return;
+                        }
+                        const parsed = Number(current);
+                        if (!Number.isNaN(parsed)) {
+                          field.onChange(parsed);
+                        }
+                      }}
                       label="C4 - Efektivitas (Skor) [Benefit]"
+                      placeholder="Contoh: 4.5 atau 4,5"
                       labelPlacement="outside"
                       variant="bordered"
-                      type="number"
-                      step="0.1"
+                      type="text"
+                      inputMode="decimal"
                       isInvalid={errorsUpdateInfo.c4_efektivitas_manfaat !== undefined}
                       errorMessage={errorsUpdateInfo.c4_efektivitas_manfaat?.message}
                       classNames={inputClassNames}
@@ -215,7 +274,6 @@ const SuplemenData = (props: PropTypes) => {
               )}
             </Button>
           </div>
-          
         </form>
       </CardBody>
     </Card>
