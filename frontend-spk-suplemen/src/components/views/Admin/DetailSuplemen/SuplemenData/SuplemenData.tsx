@@ -118,6 +118,24 @@ const SuplemenData = (props: PropTypes) => {
     onFormBlur();
   };
 
+  const handleIntegerBlur = (
+    value: unknown,
+    onFormChange: (val: number) => void,
+    onFormBlur: () => void
+  ) => {
+    if (
+      value === "" ||
+      value === null ||
+      value === undefined ||
+      Number.isNaN(Number(value))
+    ) {
+      onFormChange(0);
+    } else {
+      onFormChange(Number(value));
+    }
+    onFormBlur();
+  };
+
   const inputClassNames = {
     inputWrapper:
       "bg-white border-slate-200 shadow-sm hover:border-red-400 focus-within:!border-red-600 focus-within:!ring-2 focus-within:!ring-red-100 transition-all duration-300 rounded-xl h-12",
@@ -182,13 +200,17 @@ const SuplemenData = (props: PropTypes) => {
             </h3>
 
             <div className="flex flex-col sm:flex-row gap-6">
-              <Skeleton isLoaded={dataSuplemen?.c1_harga !== undefined} className="w-full sm:w-1/2 rounded-xl">
+              <Skeleton
+                isLoaded={dataSuplemen?.c1_harga !== undefined}
+                className="w-full sm:w-1/2 rounded-xl"
+              >
                 <Controller
                   name="c1_harga"
                   control={controlUpdateInfo}
                   render={({ field }) => (
                     <Input
-                      {...field}
+                      name={field.name}
+                      ref={field.ref}
                       value={
                         field.value !== undefined && field.value !== null
                           ? String(field.value)
@@ -198,10 +220,15 @@ const SuplemenData = (props: PropTypes) => {
                         const val = e.target.value;
                         field.onChange(val === "" ? "" : Number(val));
                       }}
+                      onBlur={() =>
+                        handleIntegerBlur(field.value, field.onChange, field.onBlur)
+                      }
                       label="C1 - Harga (Rp) [Cost]"
+                      placeholder="Minimal 1"
                       labelPlacement="outside"
                       variant="bordered"
                       type="number"
+                      min={1}
                       isInvalid={errorsUpdateInfo.c1_harga !== undefined}
                       errorMessage={errorsUpdateInfo.c1_harga?.message}
                       classNames={inputClassNames}
@@ -210,7 +237,10 @@ const SuplemenData = (props: PropTypes) => {
                 />
               </Skeleton>
 
-              <Skeleton isLoaded={dataSuplemen?.c2_ulasan_negatif !== undefined} className="w-full sm:w-1/2 rounded-xl">
+              <Skeleton
+                isLoaded={dataSuplemen?.c2_ulasan_negatif !== undefined}
+                className="w-full sm:w-1/2 rounded-xl"
+              >
                 <Controller
                   name="c2_ulasan_negatif"
                   control={controlUpdateInfo}
@@ -241,13 +271,17 @@ const SuplemenData = (props: PropTypes) => {
             </div>
 
             <div className="flex flex-col sm:flex-row gap-6 mt-2">
-              <Skeleton isLoaded={dataSuplemen?.c3_kandungan_nutrisi !== undefined} className="w-full sm:w-1/2 rounded-xl">
+              <Skeleton
+                isLoaded={dataSuplemen?.c3_kandungan_nutrisi !== undefined}
+                className="w-full sm:w-1/2 rounded-xl"
+              >
                 <Controller
                   name="c3_kandungan_nutrisi"
                   control={controlUpdateInfo}
                   render={({ field }) => (
                     <Input
-                      {...field}
+                      name={field.name}
+                      ref={field.ref}
                       value={
                         field.value !== undefined && field.value !== null
                           ? String(field.value)
@@ -257,10 +291,15 @@ const SuplemenData = (props: PropTypes) => {
                         const val = e.target.value;
                         field.onChange(val === "" ? "" : Number(val));
                       }}
+                      onBlur={() =>
+                        handleIntegerBlur(field.value, field.onChange, field.onBlur)
+                      }
                       label="C3 - Kandungan Nutrisi [Benefit]"
+                      placeholder="Minimal 20"
                       labelPlacement="outside"
                       variant="bordered"
                       type="number"
+                      min={20}
                       isInvalid={errorsUpdateInfo.c3_kandungan_nutrisi !== undefined}
                       errorMessage={errorsUpdateInfo.c3_kandungan_nutrisi?.message}
                       classNames={inputClassNames}
@@ -269,7 +308,10 @@ const SuplemenData = (props: PropTypes) => {
                 />
               </Skeleton>
 
-              <Skeleton isLoaded={dataSuplemen?.c4_efektivitas_manfaat !== undefined} className="w-full sm:w-1/2 rounded-xl">
+              <Skeleton
+                isLoaded={dataSuplemen?.c4_efektivitas_manfaat !== undefined}
+                className="w-full sm:w-1/2 rounded-xl"
+              >
                 <Controller
                   name="c4_efektivitas_manfaat"
                   control={controlUpdateInfo}
