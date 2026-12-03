@@ -10,6 +10,13 @@ import useSuplemen from "./useSuplemen";
 import AddSuplemenModal from "./AddSuplemenModal";
 import DeleteSuplemenModal from "./DeleteSuplemenModal";
 
+const formatOneDecimal = (val: unknown): string => {
+  if (val === null || val === undefined || val === "") return "-";
+  const num = Number(val);
+  if (Number.isNaN(num)) return "-";
+  return num.toFixed(1);
+};
+
 const Suplemen = () => {
   const { push, isReady, query } = useRouter();
 
@@ -48,17 +55,18 @@ const Suplemen = () => {
             />
           );
         case "c1_harga":
-          return cellValue
+          return cellValue !== null && cellValue !== undefined && cellValue !== ""
             ? `Rp ${Number(cellValue).toLocaleString("id-ID")}`
             : "-";
+        case "c2_ulasan_negatif":
+        case "c4_efektivitas_manfaat":
+          return formatOneDecimal(cellValue);
         default:
           return cellValue as ReactNode;
       }
     },
     [push, deleteSuplemenModal],
   );
-
-  console.log("Data dari Backend:", dataSuplemen);
 
   return (
     <section className="p-4">

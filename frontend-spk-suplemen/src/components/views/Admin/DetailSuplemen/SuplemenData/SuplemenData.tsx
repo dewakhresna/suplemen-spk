@@ -10,7 +10,7 @@ import {
 } from "@heroui/react";
 import useSuplemenData from "./useSuplemenData";
 import { Controller } from "react-hook-form";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { HeartPulse } from "lucide-react";
 
 interface PropTypes {
@@ -19,6 +19,14 @@ interface PropTypes {
   isPendingUpdate: boolean;
   isSuccessUpdate: boolean;
 }
+
+const formatToOneDecimalDisplay = (num: number): string => {
+  if (Number.isNaN(num)) return "0.0";
+  if (num > 0 && num < 0.1) {
+    return num.toFixed(2);
+  }
+  return num.toFixed(1);
+};
 
 const SuplemenData = (props: PropTypes) => {
   const { dataSuplemen, onUpdate, isPendingUpdate, isSuccessUpdate } = props;
@@ -31,21 +39,84 @@ const SuplemenData = (props: PropTypes) => {
     setValueUpdateInfo,
   } = useSuplemenData();
 
-  useEffect(() => {
-    if (dataSuplemen) {
-      setValueUpdateInfo("nama", `${dataSuplemen.nama || ""}`);
-      setValueUpdateInfo("c1_harga", dataSuplemen.c1_harga || 0);
-      setValueUpdateInfo("c2_ulasan_negatif", dataSuplemen.c2_ulasan_negatif || 0);
-      setValueUpdateInfo("c3_kandungan_nutrisi", dataSuplemen.c3_kandungan_nutrisi || 0);
-      setValueUpdateInfo("c4_efektivitas_manfaat", dataSuplemen.c4_efektivitas_manfaat || 0);
-    }
-  }, [dataSuplemen, setValueUpdateInfo]);
+  const [c2Draft, setC2Draft] = useState<string>("");
+  const [c4Draft, setC4Draft] = useState<string>("");
 
   useEffect(() => {
-    if (isSuccessUpdate) {
-      resetUpdateInfo();
+    if (dataSuplemen) {
+      const c1 = Number(dataSuplemen.c1_harga ?? 0);
+      const c2 = Number(dataSuplemen.c2_ulasan_negatif ?? 0);
+      const c3 = Number(dataSuplemen.c3_kandungan_nutrisi ?? 0);
+      const c4 = Number(dataSuplemen.c4_efektivitas_manfaat ?? 0);
+
+      setValueUpdateInfo("nama", `${dataSuplemen.nama || ""}`);
+      setValueUpdateInfo("c1_harga", c1);
+      setValueUpdateInfo("c2_ulasan_negatif", c2);
+      setValueUpdateInfo("c3_kandungan_nutrisi", c3);
+      setValueUpdateInfo("c4_efektivitas_manfaat", c4);
+
+      setC2Draft(formatToOneDecimalDisplay(c2));
+      setC4Draft(formatToOneDecimalDisplay(c4));
     }
-  }, [isSuccessUpdate, resetUpdateInfo]);
+  }, [dataSuplemen?.id, setValueUpdateInfo]);
+
+  useEffect(() => {
+    if (isSuccessUpdate && dataSuplemen) {
+      const c1 = Number(dataSuplemen.c1_harga ?? 0);
+      const c2 = Number(dataSuplemen.c2_ulasan_negatif ?? 0);
+      const c3 = Number(dataSuplemen.c3_kandungan_nutrisi ?? 0);
+      const c4 = Number(dataSuplemen.c4_efektivitas_manfaat ?? 0);
+
+      resetUpdateInfo({
+        nama: dataSuplemen.nama || "",
+        c1_harga: c1,
+        c2_ulasan_negatif: c2,
+        c3_kandungan_nutrisi: c3,
+        c4_efektivitas_manfaat: c4,
+      });
+
+      setC2Draft(formatToOneDecimalDisplay(c2));
+      setC4Draft(formatToOneDecimalDisplay(c4));
+    }
+  }, [isSuccessUpdate, dataSuplemen, resetUpdateInfo]);
+
+  const handleDecimalChange = (
+    rawInput: string,
+    setDraft: (val: string) => void,
+    onFormChange: (val: number) => void
+  ) => {
+    const cleaned = rawInput.replace(/[^0-9.,]/g, "");
+    setDraft(cleaned);
+
+    const normalized = cleaned.replace(",", ".");
+    if (normalized === "" || normalized === "." || normalized.endsWith(".")) {
+      return;
+    }
+
+    const parsed = Number(normalized);
+    if (!Number.isNaN(parsed)) {
+      onFormChange(parsed);
+    }
+  };
+
+  const handleDecimalBlur = (
+    draft: string,
+    setDraft: (val: string) => void,
+    onFormChange: (val: number) => void,
+    onFormBlur: () => void
+  ) => {
+    const normalized = draft.replace(",", ".").trim();
+    const parsed = Number(normalized);
+
+    if (normalized === "" || normalized === "." || Number.isNaN(parsed)) {
+      onFormChange(0);
+      setDraft("0.0");
+    } else {
+      onFormChange(parsed);
+      setDraft(formatToOneDecimalDisplay(parsed));
+    }
+    onFormBlur();
+  };
 
   const inputClassNames = {
     inputWrapper:
@@ -115,10 +186,18 @@ const SuplemenData = (props: PropTypes) => {
                 <Controller
                   name="c1_harga"
                   control={controlUpdateInfo}
-                  render={({ field: { value, ...fieldProps } }) => (
+                  render={({ field }) => (
                     <Input
-                      {...fieldProps}
-                      value={value !== undefined ? String(value) : ""}
+                      {...field}
+                      value={
+                        field.value !== undefined && field.value !== null
+                          ? String(field.value)
+                          : ""
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        field.onChange(val === "" ? "" : Number(val));
+                      }}
                       label="C1 - Harga (Rp) [Cost]"
                       labelPlacement="outside"
                       variant="bordered"
@@ -139,37 +218,15 @@ const SuplemenData = (props: PropTypes) => {
                     <Input
                       name={field.name}
                       ref={field.ref}
-                      value={
-                        field.value !== undefined && field.value !== null
-                          ? String(field.value)
-                          : ""
+                      value={c2Draft}
+                      onChange={(e) =>
+                        handleDecimalChange(e.target.value, setC2Draft, field.onChange)
                       }
-                      onChange={(e) => {
-                        const raw = e.target.value.replace(/[^0-9.,]/g, "");
-                        const normalized = raw.replace(",", ".");
-
-                        if (normalized === "" || normalized.endsWith(".")) {
-                          field.onChange(normalized as any);
-                          return;
-                        }
-
-                        const parsed = Number(normalized);
-                        field.onChange(Number.isNaN(parsed) ? (normalized as any) : parsed);
-                      }}
-                      onBlur={() => {
-                        field.onBlur();
-                        const current = String(field.value ?? "").replace(",", ".");
-                        if (current === "" || current === ".") {
-                          field.onChange(0);
-                          return;
-                        }
-                        const parsed = Number(current);
-                        if (!Number.isNaN(parsed)) {
-                          field.onChange(parsed);
-                        }
-                      }}
-                      label="C2 - Ulasan Negatif (%) [Cost]"
-                      placeholder="Contoh: 2.5 atau 2,5"
+                      onBlur={() =>
+                        handleDecimalBlur(c2Draft, setC2Draft, field.onChange, field.onBlur)
+                      }
+                      label="C2 - Ulasan Negatif (Skor 0 - 5.0) [Cost]"
+                      placeholder="Contoh: 3.0, 2,5 atau 0.01"
                       labelPlacement="outside"
                       variant="bordered"
                       type="text"
@@ -188,10 +245,18 @@ const SuplemenData = (props: PropTypes) => {
                 <Controller
                   name="c3_kandungan_nutrisi"
                   control={controlUpdateInfo}
-                  render={({ field: { value, ...fieldProps } }) => (
+                  render={({ field }) => (
                     <Input
-                      {...fieldProps}
-                      value={value !== undefined ? String(value) : ""}
+                      {...field}
+                      value={
+                        field.value !== undefined && field.value !== null
+                          ? String(field.value)
+                          : ""
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        field.onChange(val === "" ? "" : Number(val));
+                      }}
                       label="C3 - Kandungan Nutrisi [Benefit]"
                       labelPlacement="outside"
                       variant="bordered"
@@ -212,37 +277,15 @@ const SuplemenData = (props: PropTypes) => {
                     <Input
                       name={field.name}
                       ref={field.ref}
-                      value={
-                        field.value !== undefined && field.value !== null
-                          ? String(field.value)
-                          : ""
+                      value={c4Draft}
+                      onChange={(e) =>
+                        handleDecimalChange(e.target.value, setC4Draft, field.onChange)
                       }
-                      onChange={(e) => {
-                        const raw = e.target.value.replace(/[^0-9.,]/g, "");
-                        const normalized = raw.replace(",", ".");
-
-                        if (normalized === "" || normalized.endsWith(".")) {
-                          field.onChange(normalized as any);
-                          return;
-                        }
-
-                        const parsed = Number(normalized);
-                        field.onChange(Number.isNaN(parsed) ? (normalized as any) : parsed);
-                      }}
-                      onBlur={() => {
-                        field.onBlur();
-                        const current = String(field.value ?? "").replace(",", ".");
-                        if (current === "" || current === ".") {
-                          field.onChange(0);
-                          return;
-                        }
-                        const parsed = Number(current);
-                        if (!Number.isNaN(parsed)) {
-                          field.onChange(parsed);
-                        }
-                      }}
-                      label="C4 - Efektivitas (Skor) [Benefit]"
-                      placeholder="Contoh: 4.5 atau 4,5"
+                      onBlur={() =>
+                        handleDecimalBlur(c4Draft, setC4Draft, field.onChange, field.onBlur)
+                      }
+                      label="C4 - Efektivitas (Skor 0 - 5.0) [Benefit]"
+                      placeholder="Contoh: 3.0 atau 4,5"
                       labelPlacement="outside"
                       variant="bordered"
                       type="text"
